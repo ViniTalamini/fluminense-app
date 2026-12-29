@@ -3442,5 +3442,137 @@
       });
     }
   </script>
+
+  <script>
+    // === Central Ao Vivo & Atualizações Automáticas (/api/live) ===
+    (function initFluLive() {
+      let livePayload = null;
+
+      function fmtDateBR(iso) {
+        try {
+          const d = new Date(iso);
+          return d.toLocaleDateString("pt-BR", { day: "2-digit", month: "2-digit" }) + " · " +
+                 d.toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" });
+        } catch { return ""; }
+      }
+
+      function statusBadge(fx) {
+        const st = (fx.fixture && fx.fixture.status && fx.fixture.status.short) || "";
+        const elapsed = fx.fixture && fx.fixture.status && fx.fixture.status.elapsed;
+        if (["1H", "HT", "2H", "ET", "P", "BT", "LIVE"].includes(st)) {
+          const label = st === "HT" ? "INT" : (elapsed ? elapsed + "'" : "AO VIVO");
+          return `<span class="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full bg-red-600/25 border border-red-400/50 text-red-200 text-[10px] font-bold uppercase tracking-wider"><span class="h-1.5 w-1.5 rounded-full bg-red-400 animate-pulse"></span>${label}</span>`;
+        }
+        if (["FT", "AET", "PEN"].includes(st)) {
+          return `<span class="px-2 py-0.5 rounded-full bg-gold-500/15 border border-gold-400/35 text-gold-300 text-[10px] font-bold uppercase">Encerrado</span>`;
+        }
+        return `<span class="px-2 py-0.5 rounded-full bg-white/5 border border-white/15 text-slate-300 text-[10px] font-semibold">Agendado</span>`;
+      }
+
+      function matchRow(fx) {
+        const home = fx.teams && fx.teams.home || {};
+        const away = fx.teams && fx.teams.away || {};
+        const goals = fx.goals || {};
+        const league = (fx.league && fx.league.name) || "";
+        const hasScore = goals.home !== null && goals.home !== undefined && goals.away !== null && goals.away !== undefined;
+        const scoreHtml = hasScore
+          ? `<span class="text-sm sm:text-base font-extrabold text-gold-200 tabular-nums">${goals.home} × ${goals.away}</span>`
+          : `<span class="text-xs font-bold text-slate-400">vs</span>`;
+
+        return `
+          <div class="rounded-xl bg-grena-950/65 border border-gold-400/20 px-3 py-2.5 flex flex-col gap-1.5">
+            <div class="flex items-center justify-between gap-2 text-[10px] text-gold-300/80">
+              <span class="truncate font-semibold">${league}</span>
+              ${statusBadge(fx)}
+            </div>
+            <div class="grid grid-cols-[1fr_auto_1fr] items-center gap-2">
+              <div class="flex items-center gap-1.5 min-w-0">
+                ${home.logo ? `<img src="${home.logo}" alt="" class="h-5 w-5 object-contain shrink-0" loading="lazy" />` : ""}
+                <span class="text-xs font-semibold text-white truncate">${home.name || ""}</span>
+              </div>
+              <div class="px-2 py-0.5 rounded-lg bg-black/30 border border-gold-400/20 text-center min-w-[54px]">${scoreHtml}</div>
+              <div class="flex items-center justify-end gap-1.5 min-w-0">
+                <span class="text-xs font-semibold text-white truncate text-right">${away.name || ""}</span>
+                ${away.logo ? `<img src="${away.logo}" alt="" class="h-5 w-5 object-contain shrink-0" loading="lazy" />` : ""}
+              </div>
+            </div>
+            <div class="text-[10px] text-slate-400 text-center">${fmtDateBR(fx.fixture && fx.fixture.date)}</div>
+          </div>
+        `;
+      }
+
+      function mountLivePanel() {
+        if (!livePayload || !livePayload.configured) return;
+        const tab = (typeof state !== "undefined" && state.tab) ? state.tab : "";
+        if (tab !== "home" && tab !== "jogos") return;
+        const main = document.getElementById("appMain");
+        if (!main || document.getElementById("fluLiveAutoPanel")) return;
+
+        const live = livePayload.liveMatches || [];
+        const last = (livePayload.lastMatches || []).slice(0, 5);
+        const next = (livePayload.nextMatches || []).slice(0, 5);
+        if (!live.length && !last.length && !next.length) return;
+
+        const updatedStr = livePayload.updatedAt
+          ? new Date(livePayload.updatedAt).toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" })
+          : "";
+
+        const sec = document.createElement("section");
+        sec.id = "fluLiveAutoPanel";
+        sec.className = "mb-6 rounded-2xl bg-gradient-to-br from-grena-900/90 to-grena-950/95 border border-gold-400/35 p-4 sm:p-5 shadow-xl";
+        sec.innerHTML = `
+          <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+            <div class="flex items-center gap-2">
+              <span class="h-2.5 w-2.5 rounded-full ${live.length ? "bg-red-400 animate-pulse" : "bg-emerald-400"}"></span>
+              <h2 class="text-sm sm:text-base font-extrabold tracking-wide text-gold-200 uppercase">
+                ${live.length ? "Fluminense em Campo Agora" : "Jogos Atualizados Automaticamente"}
+              </h2>
+            </div>
+            ${updatedStr ? `<span class="text-[10px] text-gold-300/75 font-semibold">Atualizado às ${updatedStr}</span>` : ""}
+          </div>
+          ${live.length ? `<div class="grid gap-2 mb-4">${live.map(matchRow).join("")}</div>` : ""}
+          <div class="grid md:grid-cols-2 gap-4">
+            ${last.length ? `
+              <div>
+                <p class="text-[11px] font-bold uppercase tracking-wider text-gold-300/90 mb-2">Últimos 5 Resultados</p>
+                <div class="grid gap-2">${last.map(matchRow).join("")}</div>
+              </div>` : ""}
+            ${next.length ? `
+              <div>
+                <p class="text-[11px] font-bold uppercase tracking-wider text-gold-300/90 mb-2">Próximos 5 Jogos</p>
+                <div class="grid gap-2">${next.map(matchRow).join("")}</div>
+              </div>` : ""}
+          </div>
+        `;
+        main.prepend(sec);
+      }
+
+      async function fetchLive() {
+        try {
+          const r = await fetch("/api/live", { cache: "no-store" });
+          if (!r.ok) return;
+          const data = await r.json();
+          if (data && data.configured) {
+            livePayload = data;
+            const old = document.getElementById("fluLiveAutoPanel");
+            if (old) old.remove();
+            mountLivePanel();
+          }
+        } catch {}
+      }
+
+      if (typeof renderApp === "function") {
+        const prevRender = renderApp;
+        renderApp = function() {
+          prevRender();
+          mountLivePanel();
+        };
+      }
+
+      fetchLive();
+      // Atualiza automaticamente a cada 10 minutos enquanto o app estiver aberto
+      setInterval(fetchLive, 10 * 60 * 1000);
+    })();
+  </script>
 </body>
 </html>
