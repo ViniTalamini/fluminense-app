@@ -1,0 +1,19 @@
+{
+  "name": "Fluminense FC — Portal Tricolor",
+  "short_name": "Fluminense",
+  "description": "Jogos, tabela, elenco, artilheiros, ídolos e títulos do Fluminense Football Club.",
+  "start_url": "/",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#2b070e",
+  "theme_color": "#5f1221",
+  "lang": "pt-BR",
+  "icons": [
+    {
+      "src": "https://ssl.gstatic.com/onebox/media/sports/logos/optimized/fCMxMMDF2AZPU7LzYKSlig_500x500.png",
+      "sizes": "500x500",
+      "type": "image/png",
+      "purpose": "any"
+    }
+  ]
+}
